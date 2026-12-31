@@ -581,4 +581,145 @@ router.patch("/bookings/:id/status", verifyManager, async (req, res) => {
 });
 
 
+// =====================================
+// GET ALL CONFIRMED AND MANAGED EVENTS
+// =====================================
+
+router.get("/events", verifyManager, async (req, res) => {
+  try {
+    const db = await connectDB();
+    const managerId = req.user.id;
+
+    const events = await db.collection("bookings")
+      .find({
+        managerId,
+        status: {
+          $in: [
+            "Confirmed",
+            "Preparation",
+            "In Progress",
+            "Completed",
+          ],
+        },
+      })
+      .sort({ eventDate: 1 })
+      .toArray();
+
+    res.status(200).send({
+      success: true,
+      events,
+    });
+  } catch (error) {
+    console.error("Get Manager Events Error:", error);
+
+    res.status(500).send({
+      success: false,
+      message: "Failed to load confirmed events",
+    });
+  }
+});
+
+
+// =====================================
+// UPDATE EVENT PROGRESS
+// =====================================
+
+router.patch("/events/:id/status", verifyManager, async (req, res) => {
+  try {
+    const db = await connectDB();
+
+    const managerId = req.user.id;
+    const eventId = req.params.id;
+    const { status } = req.body;
+
+    // Validate event ID
+    if (!ObjectId.isValid(eventId)) {
+      return res.status(400).send({
+        success: false,
+        message: "Invalid event ID",
+      });
+    }
+
+    // Allowed event status workflow
+    const allowedTransitions = {
+      Confirmed: "Preparation",
+      Preparation: "In Progress",
+      "In Progress": "Completed",
+    };
+
+    if (!Object.values(allowedTransitions).includes(status)) {
+      return res.status(400).send({
+        success: false,
+        message: "Invalid event status",
+      });
+    }
+
+    const bookings = db.collection("bookings");
+
+    // Find event belonging to logged-in manager
+    const existingEvent = await bookings.findOne({
+      _id: new ObjectId(eventId),
+      managerId,
+    });
+
+    if (!existingEvent) {
+      return res.status(404).send({
+        success: false,
+        message: "Event not found",
+      });
+    }
+
+    // Check correct status sequence
+    const expectedNextStatus = allowedTransitions[existingEvent.status];
+
+    if (expectedNextStatus !== status) {
+      return res.status(400).send({
+        success: false,
+        message: `Event must move from ${existingEvent.status} to ${expectedNextStatus || "no further status"}`,
+      });
+    }
+
+    // Update only if current status is unchanged
+    const updateResult = await bookings.updateOne(
+      {
+        _id: new ObjectId(eventId),
+        managerId,
+        status: existingEvent.status,
+      },
+      {
+        $set: {
+          status,
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    if (updateResult.modifiedCount === 0) {
+      return res.status(409).send({
+        success: false,
+        message: "Event status was already updated. Please refresh.",
+      });
+    }
+
+    const updatedEvent = await bookings.findOne({
+      _id: new ObjectId(eventId),
+      managerId,
+    });
+
+    res.status(200).send({
+      success: true,
+      message: `Event status updated to ${status}`,
+      booking: updatedEvent,
+    });
+  } catch (error) {
+    console.error("Update Event Status Error:", error);
+
+    res.status(500).send({
+      success: false,
+      message: "Failed to update event status",
+    });
+  }
+});
+
+
 export default router;
