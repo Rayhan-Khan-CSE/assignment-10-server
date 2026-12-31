@@ -6,6 +6,8 @@ import cors from "cors";
 
 import managerRoutes from "./routes/managerRoutes.js";
 import customerRoutes from "./routes/customerRoutes.js";
+import adminRoutes from "./routes/adminRoutes.js";
+
 
 const app = express();
 
@@ -28,6 +30,9 @@ app.use("/api/manager", managerRoutes);
 
 // Customer routes
 app.use("/api/customer", customerRoutes);
+
+// Admin Routes
+app.use("/api/admin", adminRoutes);
 
 const PORT = process.env.PORT || 5000;
 
