@@ -722,4 +722,80 @@ router.patch("/events/:id/status", verifyManager, async (req, res) => {
 });
 
 
+// =====================================
+// GET MANAGER PAYMENT OVERVIEW
+// =====================================
+
+router.get("/payments", verifyManager, async (req, res) => {
+  try {
+    const db = await connectDB();
+
+    const managerId = req.user.id;
+
+    const bookingsCollection = db.collection("bookings");
+    const transactionsCollection = db.collection("transactions");
+
+    // Get completed bookings that are not paid
+    const pendingBookings = await bookingsCollection
+      .find({
+        managerId,
+        status: "Completed",
+        paymentStatus: { $ne: "Paid" },
+      })
+      .sort({ eventDate: -1 })
+      .toArray();
+
+    // Get all payment transactions of this manager
+    const payments = await transactionsCollection
+      .find({ managerId })
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    // Count successful payments
+    const successfulPayments = payments.filter(
+      (payment) =>
+        String(payment.status).toLowerCase() === "success"
+    ).length;
+
+    // Calculate total received revenue
+    const totalReceived = payments
+      .filter(
+        (payment) =>
+          String(payment.status).toLowerCase() === "success"
+      )
+      .reduce(
+        (total, payment) => total + Number(payment.amount || 0),
+        0
+      );
+
+    // Calculate pending payment amount
+    const pendingAmount = pendingBookings.reduce(
+      (total, booking) => total + Number(booking.totalAmount || 0),
+      0
+    );
+
+    res.status(200).send({
+      success: true,
+
+      stats: {
+        totalReceived,
+        pendingAmount,
+        successfulPayments,
+        pendingCount: pendingBookings.length,
+      },
+
+      payments,
+      pendingBookings,
+    });
+  } catch (error) {
+    console.error("Manager Payment Overview Error:", error);
+
+    res.status(500).send({
+      success: false,
+      message: "Failed to load payment information",
+    });
+  }
+});
+
+
 export default router;
