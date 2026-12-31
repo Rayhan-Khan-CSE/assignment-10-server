@@ -461,4 +461,124 @@ router.delete("/packages/:id", verifyManager, async (req, res) => {
   }
 });
 
+
+// =====================================
+// GET ALL BOOKING REQUESTS
+// =====================================
+
+router.get("/bookings", verifyManager, async (req, res) => {
+  try {
+    const db = await connectDB();
+    const managerId = req.user.id;
+
+    const bookings = await db.collection("bookings")
+      .find({ managerId })
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    res.status(200).send({
+      success: true,
+      bookings,
+    });
+  } catch (error) {
+    console.error("Get Manager Bookings Error:", error);
+
+    res.status(500).send({
+      success: false,
+      message: "Failed to load booking requests",
+    });
+  }
+});
+
+
+// =====================================
+// ACCEPT OR REJECT BOOKING REQUEST
+// =====================================
+
+router.patch("/bookings/:id/status", verifyManager, async (req, res) => {
+  try {
+    const db = await connectDB();
+
+    const managerId = req.user.id;
+    const bookingId = req.params.id;
+    const { status } = req.body;
+
+    // Validate booking ID
+    if (!ObjectId.isValid(bookingId)) {
+      return res.status(400).send({
+        success: false,
+        message: "Invalid booking ID",
+      });
+    }
+
+    // Only Confirmed or Rejected status is allowed
+    if (!["Confirmed", "Rejected"].includes(status)) {
+      return res.status(400).send({
+        success: false,
+        message: "Invalid booking status",
+      });
+    }
+
+    const bookings = db.collection("bookings");
+
+    // Find booking belonging to this manager
+    const existingBooking = await bookings.findOne({
+      _id: new ObjectId(bookingId),
+      managerId,
+    });
+
+    if (!existingBooking) {
+      return res.status(404).send({
+        success: false,
+        message: "Booking not found",
+      });
+    }
+
+    // Only pending requests can be accepted or rejected
+    if (existingBooking.status !== "Pending") {
+      return res.status(400).send({
+        success: false,
+        message: "This booking has already been processed",
+      });
+    }
+
+    // Update booking status
+    await bookings.updateOne(
+      {
+        _id: new ObjectId(bookingId),
+        managerId,
+        status: "Pending",
+      },
+      {
+        $set: {
+          status,
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    const updatedBooking = await bookings.findOne({
+      _id: new ObjectId(bookingId),
+      managerId,
+    });
+
+    res.status(200).send({
+      success: true,
+      message:
+        status === "Confirmed"
+          ? "Booking accepted successfully"
+          : "Booking rejected successfully",
+      booking: updatedBooking,
+    });
+  } catch (error) {
+    console.error("Update Booking Status Error:", error);
+
+    res.status(500).send({
+      success: false,
+      message: "Failed to update booking status",
+    });
+  }
+});
+
+
 export default router;
