@@ -146,6 +146,11 @@ router.post("/bookings", verifyCustomer, async (req, res) => {
             });
         }
 
+        const parsedEventDate = new Date(eventDate);
+        if (Number.isNaN(parsedEventDate.getTime()) || parsedEventDate <= new Date()) {
+            return res.status(400).send({ success: false, message: "Event date must be a valid future date" });
+        }
+
         // Validate package ID
         if (!ObjectId.isValid(packageId)) {
             return res.status(400).send({
@@ -183,6 +188,10 @@ router.post("/bookings", verifyCustomer, async (req, res) => {
             });
         }
 
+        if (numberOfGuests < Number(packageInfo.minGuestCount || 1)) {
+            return res.status(400).send({ success: false, message: `Minimum guest count is ${packageInfo.minGuestCount}` });
+        }
+
         // Get actual package price from database
         const pricePerPerson = Number(packageInfo.pricePerPerson);
 
@@ -202,6 +211,9 @@ router.post("/bookings", verifyCustomer, async (req, res) => {
         // Create booking document
         const newBooking = {
             customerId: req.user.id,
+            customerName: req.user.name || "",
+            customerEmail: req.user.email || "",
+            managerId: packageInfo.managerId,
 
             packageId: packageId,
             packageName: packageInfo.packageName,
@@ -214,7 +226,7 @@ router.post("/bookings", verifyCustomer, async (req, res) => {
             guestCount: numberOfGuests,
             totalAmount,
 
-            eventDate: new Date(eventDate),
+            eventDate: parsedEventDate,
             eventLocation,
 
             specialRequirements: specialRequirements || "",

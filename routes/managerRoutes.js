@@ -43,18 +43,6 @@ router.get("/dashboard", verifyManager, async (req, res) => {
       paymentStatus: { $ne: "Paid" },
     });
 
-    const revenueResult = await bookings.aggregate([
-      { $match: { managerId } },
-      {
-        $group: {
-          _id: null,
-          totalRevenue: { $sum: "$totalAmount" },
-        },
-      },
-    ]).toArray();
-
-    const totalRevenue = revenueResult[0]?.totalRevenue || 0;
-
     const successfulTransactions = await transactions.countDocuments({
       managerId,
       status: "Success",
@@ -101,7 +89,8 @@ router.get("/dashboard", verifyManager, async (req, res) => {
         totalBookings,
         confirmedBookings,
         completedEvents,
-        totalRevenue,
+        totalRevenue: totalRevenueReceived,
+        totalBookingValue: (await bookings.aggregate([{ $match: { managerId } }, { $group: { _id: null, total: { $sum: "$totalAmount" } } }]).toArray())[0]?.total || 0,
         awaitingPayment,
         totalRevenueReceived,
         successfulTransactions,
@@ -797,5 +786,20 @@ router.get("/payments", verifyManager, async (req, res) => {
   }
 });
 
+
+
+// Aggregation-based analytics for the signed-in manager.
+router.get("/analytics", verifyManager, async (req, res) => {
+  try {
+    const db = await connectDB();
+    const managerId = req.user.id;
+    const [statusDistribution, monthlyRevenue, popularPackages] = await Promise.all([
+      db.collection("bookings").aggregate([{ $match: { managerId } }, { $group: { _id: "$status", count: { $sum: 1 } } }, { $sort: { count: -1 } }]).toArray(),
+      db.collection("transactions").aggregate([{ $match: { managerId, status: "Success", createdAt: { $type: "date" } } }, { $group: { _id: { year: { $year: "$createdAt" }, month: { $month: "$createdAt" } }, revenue: { $sum: { $convert: { input: "$amount", to: "double", onError: 0, onNull: 0 } } } } }, { $sort: { "_id.year": 1, "_id.month": 1 } }, { $limit: 12 }]).toArray(),
+      db.collection("bookings").aggregate([{ $match: { managerId } }, { $group: { _id: "$packageId", packageName: { $first: "$packageName" }, bookings: { $sum: 1 } } }, { $sort: { bookings: -1 } }, { $limit: 5 }]).toArray(),
+    ]);
+    res.json({ success: true, analytics: { statusDistribution, monthlyRevenue, popularPackages } });
+  } catch (e) { res.status(500).json({ success: false, message: "Could not load manager analytics." }); }
+});
 
 export default router;
