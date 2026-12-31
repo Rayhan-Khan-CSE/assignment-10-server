@@ -102,4 +102,36 @@ router.get("/dashboard", verifyCustomer, async (req, res) => {
     }
 });
 
+// =====================================
+// GET AVAILABLE CATERING PACKAGES
+// =====================================
+
+router.get("/packages", verifyCustomer, async (req, res) => {
+    try {
+        const db = await connectDB();
+
+        const packages = await db
+            .collection("cateringPackages")
+            .find({
+                isAvailable: { $ne: false },
+                status: { $ne: "Inactive" },
+            })
+            .sort({ createdAt: -1 })
+            .toArray();
+
+        res.status(200).send({
+            success: true,
+            packages,
+        });
+
+    } catch (error) {
+        console.error("Customer Packages Error:", error);
+
+        res.status(500).send({
+            success: false,
+            message: "Failed to load catering packages",
+        });
+    }
+});
+
 export default router;
