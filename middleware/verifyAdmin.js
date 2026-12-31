@@ -1,4 +1,3 @@
-
 const verifyAdmin = async (req, res, next) => {
   try {
     const cookie = req.headers.cookie;
@@ -35,11 +34,12 @@ const verifyAdmin = async (req, res, next) => {
     }
 
     req.user = session.user;
+
     next();
   } catch (error) {
     console.error("Admin Authentication Error:", error);
 
-    res.status(500).send({
+    return res.status(500).send({
       success: false,
       message: "Authentication failed",
     });
