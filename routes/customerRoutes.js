@@ -130,6 +130,7 @@ router.post("/bookings", verifyCustomer, async (req, res) => {
             eventDate,
             eventLocation,
             guestCount,
+            customerPhone,
             specialRequirements,
         } = req.body;
 
@@ -138,17 +139,36 @@ router.post("/bookings", verifyCustomer, async (req, res) => {
             !packageId ||
             !eventDate ||
             !eventLocation ||
-            !guestCount
+            !guestCount ||
+            !customerPhone
         ) {
             return res.status(400).send({
                 success: false,
-                message: "Please provide all required booking information",
+                message: "Please provide all required booking information, including phone number.",
             });
         }
 
+        // Validate Bangladesh mobile number
+        const cleanPhone = String(customerPhone).trim();
+
+        if (!/^01[3-9]\d{8}$/.test(cleanPhone)) {
+            return res.status(400).send({
+                success: false,
+                message: "Please enter a valid 11-digit Bangladesh mobile number.",
+            });
+        }
+
+        // Validate event date
         const parsedEventDate = new Date(eventDate);
-        if (Number.isNaN(parsedEventDate.getTime()) || parsedEventDate <= new Date()) {
-            return res.status(400).send({ success: false, message: "Event date must be a valid future date" });
+
+        if (
+            Number.isNaN(parsedEventDate.getTime()) ||
+            parsedEventDate <= new Date()
+        ) {
+            return res.status(400).send({
+                success: false,
+                message: "Event date must be a valid future date",
+            });
         }
 
         // Validate package ID
@@ -189,7 +209,10 @@ router.post("/bookings", verifyCustomer, async (req, res) => {
         }
 
         if (numberOfGuests < Number(packageInfo.minGuestCount || 1)) {
-            return res.status(400).send({ success: false, message: `Minimum guest count is ${packageInfo.minGuestCount}` });
+            return res.status(400).send({
+                success: false,
+                message: `Minimum guest count is ${packageInfo.minGuestCount}`,
+            });
         }
 
         // Get actual package price from database
@@ -213,9 +236,13 @@ router.post("/bookings", verifyCustomer, async (req, res) => {
             customerId: req.user.id,
             customerName: req.user.name || "",
             customerEmail: req.user.email || "",
+
+            // Save customer phone for SSLCommerz payment
+            customerPhone: cleanPhone,
+
             managerId: packageInfo.managerId,
 
-            packageId: packageId,
+            packageId,
             packageName: packageInfo.packageName,
 
             // Save package information as a snapshot
