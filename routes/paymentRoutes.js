@@ -13,10 +13,6 @@ const apiBase = () =>
         ? 'https://securepay.sslcommerz.com'
         : 'https://sandbox.sslcommerz.com';
 
-// =====================================
-// INITIATE PAYMENT
-// =====================================
-
 router.post('/initiate/:bookingId', verifyJWT(['customer']), async (req, res) => {
     try {
         if (!ObjectId.isValid(req.params.bookingId)) {
@@ -64,7 +60,6 @@ router.post('/initiate/:bookingId', verifyJWT(['customer']), async (req, res) =>
             });
         }
 
-        // Get customer phone
         const customerPhone = String(
             booking.customerPhone ||
             req.user.phone ||
@@ -207,10 +202,6 @@ router.post('/initiate/:bookingId', verifyJWT(['customer']), async (req, res) =>
     }
 });
 
-// =====================================
-// VERIFY PAYMENT
-// =====================================
-
 async function verifyAndUpdate(req, res) {
     try {
         const tranId = req.body.tran_id || req.query.tran_id;
@@ -326,10 +317,6 @@ async function verifyAndUpdate(req, res) {
 router.post('/success', verifyAndUpdate);
 router.post('/ipn', verifyAndUpdate);
 
-// =====================================
-// FAILED PAYMENT
-// =====================================
-
 router.post('/fail', async (req, res) => {
     try {
         const db = await connectDB();
@@ -353,10 +340,6 @@ router.post('/fail', async (req, res) => {
     }
 });
 
-// =====================================
-// CANCEL PAYMENT
-// =====================================
-
 router.post('/cancel', async (req, res) => {
     try {
         const db = await connectDB();
@@ -379,10 +362,6 @@ router.post('/cancel', async (req, res) => {
         return res.status(500).send('Payment cancellation failed');
     }
 });
-
-// =====================================
-// PAYMENT HISTORY
-// =====================================
 
 router.get(
     '/history',

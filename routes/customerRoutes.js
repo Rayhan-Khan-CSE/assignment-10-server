@@ -7,10 +7,6 @@ import verifyCustomer from "../middleware/verifyCustomer.js";
 
 const router = express.Router();
 
-// =====================================
-// CUSTOMER DASHBOARD OVERVIEW
-// =====================================
-
 router.get("/dashboard", verifyCustomer, async (req, res) => {
     try {
         const db = await connectDB();
@@ -85,10 +81,6 @@ router.get("/dashboard", verifyCustomer, async (req, res) => {
     }
 });
 
-// =====================================
-// GET AVAILABLE CATERING PACKAGES
-// =====================================
-
 router.get("/packages", verifyCustomer, async (req, res) => {
     try {
         const db = await connectDB();
@@ -117,10 +109,6 @@ router.get("/packages", verifyCustomer, async (req, res) => {
     }
 });
 
-// =====================================
-// CREATE CUSTOMER BOOKING
-// =====================================
-
 router.post("/bookings", verifyCustomer, async (req, res) => {
     try {
         const db = await connectDB();
@@ -134,7 +122,6 @@ router.post("/bookings", verifyCustomer, async (req, res) => {
             specialRequirements,
         } = req.body;
 
-        // Validate required fields
         if (
             !packageId ||
             !eventDate ||
@@ -148,7 +135,6 @@ router.post("/bookings", verifyCustomer, async (req, res) => {
             });
         }
 
-        // Validate Bangladesh mobile number
         const cleanPhone = String(customerPhone).trim();
 
         if (!/^01[3-9]\d{8}$/.test(cleanPhone)) {
@@ -158,7 +144,6 @@ router.post("/bookings", verifyCustomer, async (req, res) => {
             });
         }
 
-        // Validate event date
         const parsedEventDate = new Date(eventDate);
 
         if (
@@ -171,7 +156,6 @@ router.post("/bookings", verifyCustomer, async (req, res) => {
             });
         }
 
-        // Validate package ID
         if (!ObjectId.isValid(packageId)) {
             return res.status(400).send({
                 success: false,
@@ -179,7 +163,6 @@ router.post("/bookings", verifyCustomer, async (req, res) => {
             });
         }
 
-        // Validate guest count
         const numberOfGuests = Number(guestCount);
 
         if (
@@ -192,7 +175,6 @@ router.post("/bookings", verifyCustomer, async (req, res) => {
             });
         }
 
-        // Get actual package information from MongoDB
         const packageInfo = await db
             .collection("cateringPackages")
             .findOne({
@@ -215,7 +197,6 @@ router.post("/bookings", verifyCustomer, async (req, res) => {
             });
         }
 
-        // Get actual package price from database
         const pricePerPerson = Number(packageInfo.pricePerPerson);
 
         if (
@@ -228,16 +209,13 @@ router.post("/bookings", verifyCustomer, async (req, res) => {
             });
         }
 
-        // Calculate total amount on backend
         const totalAmount = pricePerPerson * numberOfGuests;
 
-        // Create booking document
         const newBooking = {
             customerId: req.user.id,
             customerName: req.user.name || "",
             customerEmail: req.user.email || "",
 
-            // Save customer phone for SSLCommerz payment
             customerPhone: cleanPhone,
 
             managerId: packageInfo.managerId,
@@ -245,7 +223,6 @@ router.post("/bookings", verifyCustomer, async (req, res) => {
             packageId,
             packageName: packageInfo.packageName,
 
-            // Save package information as a snapshot
             packageDescription: packageInfo.description || "",
             menuItems: packageInfo.menuItems || [],
 
@@ -265,7 +242,6 @@ router.post("/bookings", verifyCustomer, async (req, res) => {
             updatedAt: new Date(),
         };
 
-        // Save booking in MongoDB
         const result = await db
             .collection("bookings")
             .insertOne(newBooking);
@@ -289,10 +265,6 @@ router.post("/bookings", verifyCustomer, async (req, res) => {
         });
     }
 });
-
-// =====================================
-// GET ALL CUSTOMER BOOKINGS
-// =====================================
 
 router.get("/bookings", verifyCustomer, async (req, res) => {
     try {
@@ -319,10 +291,6 @@ router.get("/bookings", verifyCustomer, async (req, res) => {
         });
     }
 });
-
-// =====================================
-// GET INDIVIDUAL BOOKING DETAILS
-// =====================================
 
 router.get("/bookings/:id", verifyCustomer, async (req, res) => {
     try {
@@ -363,10 +331,6 @@ router.get("/bookings/:id", verifyCustomer, async (req, res) => {
         });
     }
 });
-
-// =====================================
-// CANCEL PENDING BOOKING
-// =====================================
 
 router.patch("/bookings/:id/cancel", verifyCustomer, async (req, res) => {
     try {
@@ -431,10 +395,6 @@ router.patch("/bookings/:id/cancel", verifyCustomer, async (req, res) => {
         });
     }
 });
-
-// =====================================
-// GET CUSTOMER PAYMENT HISTORY
-// =====================================
 
 router.get("/payments", verifyCustomer, async (req, res) => {
     try {
